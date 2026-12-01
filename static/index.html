@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>拾荒</title>
+<style>
+  :root { --blue:#4d6bfe; --blue-weak:#eef3ff; --bg:#fff; --ink:#1a1a1a; --sub:#8a8f99;
+          --line:#e8eaf0; --bubble:#f0f3fb; --ok:#0a8f5b; --err:#c0392b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --blue-weak:#1a2440; --bg:#0e1015; --ink:#e8eaf0; --sub:#6b7280;
+            --line:#262a33; --bubble:#1d2129; }
+  }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+         background:var(--bg); color:var(--ink); height:100dvh;
+         display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 14px;
+           border-bottom:1px solid var(--line); }
+  .brand { font-weight:700; font-size:16px; display:flex; align-items:center; gap:6px;
+           flex:none; }
+  .brand .logo { width:28px; height:28px; border-radius:50%; background:var(--blue-weak);
+                 display:grid; place-items:center; font-size:14px; }
+  nav { display:flex; gap:4px; margin-left:auto; }
+  nav button { border:none; background:transparent; color:var(--sub); font-size:14px;
+               padding:6px 12px; border-radius:10px; cursor:pointer; }
+  nav button.on { color:var(--blue); background:var(--blue-weak); }
+  .world { font-size:12px; color:var(--sub); flex:none; max-width:120px;
+           overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+  #wlist button { display:block; width:100%; text-align:left; border:none; background:transparent;
+                  color:var(--ink); font-size:14px; padding:10px 14px; cursor:pointer;
+                  border-bottom:1px solid var(--line); border-radius:0; }
+  #wlist button:last-child { border-bottom:none; }
+  #wlist button:hover { background:var(--blue-weak); color:var(--blue); }
+  #wlist button.on { color:var(--blue); font-weight:700; }
+  main { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+  .view { flex:1; overflow-y:auto; display:none; flex-direction:column; }
+  .view.on { display:flex; }
+
+  /* ---- 对话 ---- */
+  #chat { flex:1; overflow-y:auto; padding:16px 14px 8px; display:flex; flex-direction:column; }
+  .msg { display:flex; gap:10px; margin:12px 0; }
+  .msg.me { justify-content:flex-end; }
+  .avatar { width:30px; height:30px; border-radius:50%; background:var(--blue-weak);
+            display:grid; place-items:center; font-size:15px; flex:none; }
+  .say { max-width:80%; line-height:1.7; font-size:15px; white-space:pre-wrap;
+         word-break:break-word; padding-top:4px; }
+  .bubble { max-width:80%; background:var(--bubble); padding:10px 14px;
+            border-radius:16px; border-top-right-radius:4px; line-height:1.7;
+            font-size:15px; white-space:pre-wrap; word-break:break-word; }
+  .hello { margin:auto; text-align:center; padding:24px; }
+  .hello h1 { font-size:22px; margin-bottom:8px; }
+  .hello p { color:var(--sub); font-size:14px; margin-bottom:18px; }
+  .chips { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .chip { border:1px solid var(--line); background:transparent; color:var(--ink);
+          border-radius:14px; padding:8px 14px; font-size:13px; cursor:pointer; }
+  .chip:hover { border-color:var(--blue); color:var(--blue); }
+  .say:empty::after { content:"…"; color:var(--sub); }
+  form.bar { padding:10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .box { display:flex; align-items:flex-end; gap:8px; border:1px solid var(--line);
+         border-radius:22px; padding:8px 8px 8px 16px; }
+  .box:focus-within { border-color:var(--blue); }
+  textarea { flex:1; border:none; background:transparent; color:var(--ink);
+             font:inherit; font-size:15px; line-height:1.5; resize:none;
+             outline:none; max-height:120px; padding:6px 0; }
+  #send { width:36px; height:36px; border-radius:50%; border:none; background:var(--blue);
+          color:#fff; font-size:17px; cursor:pointer; flex:none; }
+
+  /* ---- 还原 ---- */
+  #view-restore { padding:20px 16px; gap:14px; max-width:640px; width:100%; margin:0 auto; }
+  .card { border:1px solid var(--line); border-radius:16px; padding:16px; }
+  .card h3 { font-size:15px; margin-bottom:10px; }
+  .card p { font-size:13px; color:var(--sub); line-height:1.6; margin-bottom:10px; }
+  .row { display:flex; gap:8px; }
+  input[type=text], input[type=password], input[type=number], select {
+      border:1px solid var(--line); background:transparent; color:var(--ink);
+      border-radius:10px; padding:9px 12px; font-size:14px; outline:none; width:100%; }
+  input:focus, select:focus { border-color:var(--blue); }
+  .btn { border:none; background:var(--blue); color:#fff; border-radius:10px;
+         padding:10px 18px; font-size:14px; cursor:pointer; }
+  .btn:disabled { opacity:.45; }
+  .btn.ghost { background:transparent; color:var(--blue); border:1px solid var(--blue); }
+  #sessList { max-height:220px; overflow-y:auto; border:1px solid var(--line);
+              border-radius:10px; }
+  #sessList label { display:flex; gap:8px; padding:8px 12px; font-size:13px;
+                    border-bottom:1px solid var(--line); cursor:pointer; align-items:center; }
+  #sessList label:last-child { border-bottom:none; }
+  #sessList .n { color:var(--sub); margin-left:auto; flex:none; }
+  #prog { height:6px; border-radius:4px; background:var(--bubble); overflow:hidden; }
+  #prog i { display:block; height:100%; background:var(--blue); width:0; transition:width .4s; }
+  #restoreOut { font-size:13px; line-height:1.7; white-space:pre-wrap; color:var(--ink); }
+  .stat { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--sub); }
+  .stat b { color:var(--ink); }
+
+  /* ---- 设置 ---- */
+  #view-settings { padding:20px 16px; gap:14px; max-width:640px; width:100%; margin:0 auto; }
+  .field { margin-bottom:12px; }
+  .field label { display:block; font-size:12px; color:var(--sub); margin-bottom:4px; }
+  .note { font-size:12px; color:var(--sub); line-height:1.7; }
+  .badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:8px;
+           background:var(--blue-weak); color:var(--blue); }
+  .flash { font-size:13px; margin-top:8px; }
+  .flash.ok { color:var(--ok); } .flash.err { color:var(--err); }
+
+  dialog { margin:auto; border:1px solid var(--line); border-radius:20px; padding:26px 22px;
+           text-align:center; background:var(--bg); color:var(--ink); }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  dialog input { margin:14px 0; width:100%; border:1px solid var(--line); background:transparent;
+                 color:var(--ink); border-radius:12px; padding:10px 14px; font-size:15px; outline:none; }
+  dialog button { border:none; background:var(--blue); color:#fff; border-radius:12px;
+                  padding:10px 26px; font-size:15px; cursor:pointer; }
+  dialog .hint { font-size:12px; color:var(--sub); margin-top:12px; }
+  @media (max-width: 480px) {
+    .world { max-width:84px; font-size:11px; }
+    nav button { padding:6px 9px; font-size:13px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">🧺</span>拾荒</div>
+  <span class="world" id="worldName" title="切换世界"></span>
+  <nav>
+    <button data-v="chat" class="on">对话</button>
+    <button data-v="restore">还原</button>
+    <button data-v="settings">设置</button>
+  </nav>
+</header>
+<main>
+  <!-- 对话 -->
+  <section class="view on" id="view-chat">
+    <div id="welcome" style="flex:none"></div>
+    <deep-chat id="dc"
+       style="flex:1;width:100%;height:100%;min-height:0"></deep-chat>
+  </section>
+
+  <!-- 还原 -->
+  <section class="view" id="view-restore">
+    <div class="card">
+      <h3>① 导入历史</h3>
+      <p>DeepSeek 官方导出 ZIP / 单会话 JSON / 旧版 CSV，或粘贴一条分享链接。
+         解析在本站进行，只取会话文字，不存原文件。</p>
+      <div class="row">
+        <input type="file" id="file" accept=".zip,.json,.csv">
+        <button class="btn ghost" id="btnParse">解析</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input type="text" id="shareUrl" placeholder="或粘贴 https://chat.deepseek.com/share/… 链接">
+        <button class="btn ghost" id="btnShare">拉取</button>
+      </div>
+      <div class="flash" id="parseMsg"></div>
+    </div>
+    <div class="card" id="pickCard" style="display:none">
+      <h3>② 选一个会话</h3>
+      <div id="sessList"></div>
+      <div class="row" style="margin-top:10px">
+        <select id="maxMsg" style="flex:none">
+          <option value="0">全部消息</option>
+          <option value="120">最近 120 条</option>
+          <option value="60">最近 60 条</option>
+        </select>
+        <button class="btn" id="btnRestore" style="margin-left:auto">开始还原</button>
+      </div>
+      <p style="margin-top:8px">还原要逐块抽取记忆：约每 60 条消息 2 分钟，期间别关页面。</p>
+    </div>
+    <div class="card" id="progCard" style="display:none">
+      <h3>③ 正在还原…</h3>
+      <div id="prog"><i></i></div>
+      <p id="progText" style="margin-top:8px"></p>
+    </div>
+    <div class="card" id="doneCard" style="display:none">
+      <h3>还原完成</h3>
+      <div class="stat" id="statLine"></div>
+      <p style="margin-top:8px">人格卡预览：</p>
+      <div id="restoreOut"></div>
+      <button class="btn" id="btnEnter" style="margin-top:12px">进入对话 →</button>
+    </div>
+  </section>
+
+  <!-- 设置 -->
+  <section class="view" id="view-settings">
+    <div class="card">
+      <h3>模型与 Key <span class="badge" id="cfgBadge"></span></h3>
+      <p>自带 Key（BYOK）：只保存在你浏览器 localStorage，每次请求随请求发送，
+         本站服务器不留存、不落日志。计费走你自己的账号。</p>
+      <div class="field"><label>对话 API Base URL</label><input id="s_llm_url" type="text"></div>
+      <div class="field"><label>模型名</label><input id="s_llm_model" type="text"></div>
+      <div class="field"><label>API Key</label><input id="s_llm_key" type="password"></div>
+      <div class="field"><label>Embedding Base URL（记忆检索用）</label><input id="s_emb_url" type="text"></div>
+      <div class="field"><label>Embedding 模型</label><input id="s_emb_model" type="text"></div>
+      <div class="field"><label>Embedding API Key</label><input id="s_emb_key" type="password"></div>
+      <button class="btn" id="btnSave">保存配置</button>
+      <div class="flash" id="cfgMsg"></div>
+      <p class="note" style="margin-top:12px">支持的对话 API：DeepSeek 官方、其他 OpenAI 兼容端点。
+         Embedding：阿里云百炼 text-embedding-v4。</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="setup">
+  <p><b>初次见面！</b>怎么称呼这个世界？</p>
+  <form id="sf"><input id="wname" maxlength="12" placeholder="世界名字，比如「他」" autocomplete="off"></form>
+  <button id="wgo" type="button">开始</button>
+  <p class="hint">名字只存在你自己浏览器里；记忆数据用匿名 ID 隔离</p>
+</dialog>
+
+<dialog id="wswitch">
+  <p style="margin-bottom:10px">切换世界</p>
+  <div id="wlist"></div>
+  <div class="row" style="margin-top:12px">
+    <input type="text" id="wrname" maxlength="12" placeholder="给当前世界改名">
+    <button id="wrename" type="button" class="btn ghost" style="flex:none">改名</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="wset" type="button" class="btn ghost" style="flex:1">设定当前世界的人格 →</button>
+  </div>
+  <button id="wclose" type="button" style="margin-top:12px;background:transparent;color:var(--sub);border:1px solid var(--line)">关闭</button>
+</dialog>
+
+<dialog id="wsetDialog" style="max-width:520px;width:92%">
+  <p style="margin-bottom:10px">设定世界：<b id="wsetName"></b></p>
+  <div class="field"><label>角色名（可选）</label>
+    <input type="text" id="ws_name" maxlength="12" placeholder="比如：沈聿"></div>
+  <div class="field"><label>人格卡——TA 是谁、什么性格、怎么说话、有什么禁忌（300 字内最好）</label>
+    <textarea id="ws_card" rows="8" style="width:100%;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;outline:none;resize:vertical" placeholder="你是……（身份/年龄/职业）
+性格：……
+说话风格：短句/口头禅/语气……
+你们的关系：……
+禁忌：绝不……"></textarea></div>
+  <p class="note">保存后下一句话起生效；聊天会继续往这个世界里积累记忆。</p>
+  <div class="row" style="margin-top:10px">
+    <button id="ws_save" type="button" class="btn" style="flex:1">保存设定</button>
+    <button id="ws_close" type="button" class="btn ghost" style="flex:none">返回</button>
+  </div>
+  <div class="flash" id="ws_msg"></div>
+</dialog>
+
+<script type="module">
+import '/vendor/deep-chat.bundle.js';
+const $ = id => document.getElementById(id);
+const setup = $('setup');
+setup.removeAttribute('open');
+function uuid(p) {
+  return (crypto.randomUUID && crypto.randomUUID())
+    || (p + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
+}
+
+// ---------- 状态（localStorage） ----------
+const LS = {
+  cfg: 'shiyang_cfg', mid: 'shiyang_mid', worlds: 'shiyang_worlds',
+  sid: 'piglet_sid', uid: 'piglet_uid', cur: 'shiyang_cur',
+};
+const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let cfg = get(LS.cfg, null);
+let worlds = get(LS.worlds, []);          // [{id, name}]
+let cur = get(LS.cur, null);              // 当前世界 id
+let sid = localStorage.getItem(LS.sid) || uuid('s');
+localStorage.setItem(LS.sid, sid);
+
+// ---------- 启动 ----------
+async function boot() {
+  const def = await fetch('/api/config/default').then(r => r.json()).catch(() => null);
+  if (!cfg && def && def.llm) { cfg = def; put(LS.cfg, cfg); }   // 测试期默认配置
+  if (!worlds.length) {                                          // 用户世界先建（继承旧昵称记忆）
+    const old = localStorage.getItem(LS.uid);
+    worlds = [{ id: old || uuid('w'), name: old || '未命名世界' }];
+  }
+  if (def && def.demo_memory_id) {                               // 演示世界随后入列
+    const demo = { id: def.demo_memory_id, name: '沈聿（演示）' };
+    if (!worlds.some(w => w.id === demo.id)) worlds.push(demo);
+  }
+  if (!worlds.some(w => w.id === cur)) cur = worlds[0].id;       // 默认当前 = 用户世界
+  put(LS.worlds, worlds); put(LS.cur, cur);
+  $('cfgBadge').textContent = def && def.demo_mode ? '测试模式' : 'BYOK';
+  if (!cfg) showView('settings');
+  renderWorld();
+  mountChat();
+  welcome();
+  if (!localStorage.getItem(LS.uid)) { setup.showModal(); } else { setup.close(); }
+}
+
+// ---------- 视图 ----------
+let active = 'chat';
+function showView(v) {
+  active = v;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'view-' + v));
+}
+document.querySelectorAll('nav button').forEach(b =>
+  b.addEventListener('click', () => { if (b.dataset.v === 'settings') fillSettings(); showView(b.dataset.v); }));
+
+function renderWorld() {
+  const w = worlds.find(w => w.id === cur);
+  $('worldName').textContent = w ? '当前：' + w.name : '';
+  const list = $('wlist');
+  list.innerHTML = '';
+  for (const w2 of worlds) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = w2.name + (w2.id === cur ? ' ✓' : '');
+    if (w2.id === cur) b.className = 'on';
+    b.addEventListener('click', () => { $('wswitch').close(); switchWorld(w2.id); });
+    list.appendChild(b);
+  }
+}
+$('worldName').addEventListener('click', () => $('wswitch').showModal());
+$('wclose').addEventListener('click', () => $('wswitch').close());
+$('wset').addEventListener('click', async () => {
+  $('ws_msg').textContent = '';
+  const w = worlds.find(w => w.id === cur);
+  $('wsetName').textContent = w ? w.name : '';
+  $('wswitch').close();
+  try {
+    const p = await fetch('/api/world/profile?memory_id=' + encodeURIComponent(cur)).then(r => r.json());
+    $('ws_name').value = p.persona_name || '';
+    $('ws_card').value = p.persona_card || '';
+  } catch { /* 读取失败就留空表单 */ }
+  $('wsetDialog').showModal();
+});
+$('ws_close').addEventListener('click', () => $('wsetDialog').close());
+$('ws_save').addEventListener('click', async () => {
+  const card = $('ws_card').value.trim();
+  if (!card) { $('ws_msg').textContent = '人格卡不能为空'; $('ws_msg').className = 'flash err'; return; }
+  try {
+    const r = await fetch('/api/world/profile', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memory_id: cur, persona_name: $('ws_name').value.trim(),
+                             persona_card: card }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    if (d.persona_name) {
+      worlds = worlds.map(w => w.id === cur ? { ...w, name: d.persona_name } : w);
+      put(LS.worlds, worlds); renderWorld();
+    }
+    $('ws_msg').textContent = '已保存，下一句话起生效'; $('ws_msg').className = 'flash ok';
+    setTimeout(() => $('wsetDialog').close(), 800);
+  } catch (e) {
+    $('ws_msg').textContent = '保存失败：' + e.message; $('ws_msg').className = 'flash err';
+  }
+});
+$('wrename').addEventListener('click', () => {
+  const name = $('wrname').value.trim().slice(0, 12);
+  if (!name) { $('wrname').placeholder = '先写个新名字'; $('wrname').focus(); return; }
+  worlds = worlds.map(w => w.id === cur ? { ...w, name } : w);
+  put(LS.worlds, worlds);
+  localStorage.setItem(LS.uid, name);   // 旧昵称字段同步，兼容继承逻辑
+  $('wrname').value = '';
+  renderWorld(); welcome();
+});
+function switchWorld(id) {
+  cur = id; put(LS.cur, cur);
+  sid = uuid('s'); localStorage.setItem(LS.sid, sid);
+  renderWorld(); mountChat(); welcome(); showView('chat');
+}
+
+// ---------- 对话（Deep Chat 组件，传输层仍是自家 SSE） ----------
+let dcEl = null;
+function mountChat() {
+  const host = $('dc');                     // 重挂载 = 清空消息（切世界用）
+  const fresh = document.createElement('deep-chat');
+  fresh.id = 'dc';
+  applyTheme(fresh, window.matchMedia('(prefers-color-scheme: dark)').matches);
+  host.replaceWith(fresh);                  // 样式 attribute 必须在插入 DOM 前挂好，升级后才挂无效
+  dcEl = fresh;
+  dcEl.connect = { stream: true, handler: (body, signals) => {
+    const msgs = body.messages || [];
+    const text = (msgs[msgs.length - 1] || {}).text || '';
+    handleExchange(text, signals);
+  }};
+}
+
+const _PALETTE = (dark) => ({
+  bg: dark ? '#0e1015' : '#ffffff', ink: dark ? '#e8eaf0' : '#1a1a1a',
+  sub: dark ? '#6b7280' : '#8a8f99', line: dark ? '#262a33' : '#e8eaf0',
+  bubble: dark ? '#1d2129' : '#f0f3fb', blue: '#4d6bfe',
+  blueWeak: dark ? '#1a2440' : '#eef3ff',
+});
+function applyTheme(el, dark) {
+  const c = _PALETTE(dark);
+  el.setAttribute('chatStyle', JSON.stringify({
+    border: 'none', boxShadow: 'none', borderRadius: '0',
+    backgroundColor: c.bg, fontFamily: 'inherit',
+    width: '100%', height: '100%', flexGrow: '1',
+    display: 'flex', flexDirection: 'column', overflowY: 'auto'}));
+  el.setAttribute('inputAreaStyle', JSON.stringify({
+    backgroundColor: c.bg, padding: '10px 12px',
+    paddingBottom: 'calc(10px + env(safe-area-inset-bottom))'}));
+  el.setAttribute('messageStyles', JSON.stringify({
+    default: {shared: {bubble: {fontSize: '15px', lineHeight: '1.7',
+                                whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                                boxShadow: 'none', borderRadius: '16px',
+                                fontFamily: 'inherit', backgroundColor: c.bubble,
+                                color: c.ink, padding: '10px 14px'}}}}));
+  el.setAttribute('avatars', JSON.stringify({ai: {
+    text: '🧺', styles: {avatar: {backgroundColor: c.blueWeak,
+      borderRadius: '50%', width: '30px', height: '30px', fontSize: '15px'}}}}));
+  el.setAttribute('textInput', JSON.stringify({
+    styles: {container: {border: '1px solid ' + c.line, borderRadius: '22px',
+                         backgroundColor: c.bg, padding: '8px 8px 8px 14px'},
+             text: {color: c.ink, fontSize: '15px'},
+             focus: {border: '1px solid ' + c.blue}},
+    placeholder: {text: '说点什么…', style: {color: c.sub}}}));
+  el.setAttribute('auxiliaryStyle', [
+    '.submit-button { background-color: ' + c.blue + ' !important; border-radius: 50% !important; }',
+    '.submit-button svg, .submit-button svg * { color: #fff; fill: #fff; }',
+    '.submit-button-enlarged { width: 36px !important; height: 36px !important; }',
+    '.text-input-container { padding: 8px 8px 8px 14px; }',
+    '::-webkit-scrollbar { width: 6px; }',
+    '::-webkit-scrollbar-thumb { background: ' + c.line + '; border-radius: 3px; }',
+  ].join(' '));
+}
+window.matchMedia('(prefers-color-scheme: dark)')
+  .addEventListener('change', e => { if (dcEl) applyTheme(dcEl, e.matches); });
+
+function welcome() {
+  const w = worlds.find(w => w.id === cur);
+  const el = $('welcome');
+  el.innerHTML = '';
+  const h = document.createElement('div');
+  h.className = 'hello';
+  h.innerHTML = `<h1>${w ? w.name : '拾荒'}</h1>`;
+  const chips = document.createElement('div');
+  chips.className = 'chips';
+  for (const t of ['跟你说个今天的事', '我有点难过', '随便聊聊']) {
+    const c = document.createElement('button');
+    c.type = 'button'; c.className = 'chip'; c.textContent = t;
+    c.addEventListener('click', () => submitText(t));
+    chips.appendChild(c);
+  }
+  h.appendChild(chips);
+  el.appendChild(h);
+  el.style.display = 'flex';
+}
+let busy = false;
+const sendQueue = [];
+async function handleExchange(text, signals) {
+  if (!cfg) { signals.onResponse({error: '先到「设置」里填好模型配置'}); return; }
+  if (busy) { sendQueue.push({text, signals}); return; }   // 组件并发时兜底排队
+  busy = true;
+  setEditable(false);              // 流式期间锁输入：从源头杜绝「文字卡在框里」
+  $('welcome').style.display = 'none';
+  try {
+    const r = await fetch('/api/chat/stream', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memory_id: cur, session_id: sid, message: text, config: cfg }) });
+    if (!r.ok || !r.body) throw new Error(r.status);
+    signals.onOpen();   // 流开始即结束 loading 态，避免首个 chunk 被吞
+    const reader = r.body.getReader(); const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const frames = buf.split('\n\n'); buf = frames.pop();
+      for (const f of frames) {
+        const lines = f.split('\n');
+        const type = (lines.find(l => l.startsWith('event:')) || '').slice(6).trim();
+        const dl = lines.find(l => l.startsWith('data:'));
+        if (!dl) continue;
+        const data = JSON.parse(dl.slice(5).trim());
+        if (type === 'delta') {
+          signals.onResponse({text: data.t});   // 追加语义：只发增量
+        } else if (type === 'error') { signals.onResponse({text: '（打盹了：' + data.detail + '）'}); }
+      }
+    }
+  } catch (err) {
+    if (!opened) signals.onOpen();
+    signals.onResponse({text: '（打盹了，再戳一下试试：' + err.message + '）'});
+  }
+  busy = false;
+  signals.onClose();
+  setEditable(true);
+  const next = sendQueue.shift();
+  if (next) handleExchange(next.text, next.signals);
+}
+function setEditable(on) {   // deep-chat 的 contenteditable 在 shadowRoot 里
+  dcEl?.shadowRoot?.querySelector('[contenteditable]')
+    ?.setAttribute('contenteditable', on ? 'true' : 'false');
+}
+function submitText(t) {
+  if (typeof dcEl.submitUserMessage === 'function') dcEl.submitUserMessage(t);
+}
+
+// ---------- 还原 ----------
+let parseId = null;
+function flash(id, msg, ok) {
+  const el = $(id); el.textContent = msg; el.className = 'flash ' + (ok ? 'ok' : 'err');
+}
+async function doParse(file, shareUrl) {
+  flash('parseMsg', '解析中…', true);
+  const fd = new FormData();
+  if (file) fd.append('file', file); else fd.append('share_url', shareUrl);
+  try {
+    const r = await fetch('/api/import/parse', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    parseId = d.parse_id;
+    $('sessList').innerHTML = d.sessions.map((s, idx) =>
+      `<label><input type="radio" name="sess" value="${idx}" ${idx === 0 ? 'checked' : ''}>
+       ${s.title.replace(/</g, '&lt;')} <span class="n">${s.n} 条</span></label>`).join('');
+    $('pickCard').style.display = 'block';
+    flash('parseMsg', `解析到 ${d.sessions.length} 个会话`, true);
+  } catch (e) { flash('parseMsg', '解析失败：' + e.message, false); }
+}
+$('btnParse').addEventListener('click', () => {
+  const f = $('file').files[0];
+  if (f) doParse(f, null); else flash('parseMsg', '先选文件，或粘贴分享链接', false);
+});
+$('btnShare').addEventListener('click', () => {
+  const u = $('shareUrl').value.trim();
+  if (u.includes('chat.deepseek.com')) doParse(null, u);
+  else flash('parseMsg', '链接看起来不对，要 chat.deepseek.com/share/…', false);
+});
+let jobId = null;
+let restoreMid = null;
+$('btnRestore').addEventListener('click', async () => {
+  if (!cfg) { showView('settings'); flash('cfgMsg', '先在设置里填好模型配置', false); return; }
+  const idx = Number(document.querySelector('input[name=sess]:checked')?.value || 0);
+  restoreMid = uuid('w');
+  try {
+    const r = await fetch('/api/restore', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ config: cfg, memory_id: restoreMid, parse_id: parseId,
+                             session_idx: idx, max_messages: Number($('maxMsg').value) }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    jobId = d.job_id;
+    $('pickCard').style.display = 'none';
+    $('progCard').style.display = 'flex';
+    poll();
+  } catch (e) { flash('parseMsg', '还原启动失败：' + e.message, false); }
+});
+function poll() {
+  const t = setInterval(async () => {
+    const d = await fetch('/api/restore/status/' + jobId).then(r => r.json());
+    if (d.total) {
+      $('prog').firstElementChild.style.width = (d.done / d.total * 100) + '%';
+      $('progText').textContent = `已抽取 ${d.done}/${d.total} 块记忆`;
+    }
+    if (d.status === 'done') {
+      clearInterval(t);
+      $('progCard').style.display = 'none';
+      $('doneCard').style.display = 'flex';
+      $('statLine').innerHTML =
+        `<span>角色 <b>${d.result.persona_name || '未识别'}</b></span>` +
+        `<span>记忆 <b>${d.result.n_memories}</b> 条</span>` +
+        `<span>消息 <b>${d.result.n_messages}</b> 条</span>` +
+        (d.result.skipped ? `<span>失败块 <b>${d.result.skipped}</b></span>` : '');
+      $('restoreOut').textContent = d.result.persona_card || '（人格卡为空）';
+      $('btnEnter').onclick = () => {
+        const name = d.result.persona_name || '还原角色';
+        worlds = worlds.filter(w => w.id !== restoreMid);
+        worlds.push({ id: restoreMid, name });
+        put(LS.worlds, worlds);
+        switchWorld(restoreMid);
+      };
+    } else if (d.status === 'error') {
+      clearInterval(t);
+      $('progCard').style.display = 'none';
+      flash('parseMsg', '还原失败：' + d.error, false);
+      $('pickCard').style.display = 'block';
+    }
+  }, 2000);
+}
+
+// ---------- 设置 ----------
+function fillSettings() {
+  if (!cfg) return;
+  $('s_llm_url').value = cfg.llm.base_url || ''; $('s_llm_model').value = cfg.llm.model || '';
+  $('s_llm_key').value = cfg.llm.api_key || '';
+  $('s_emb_url').value = cfg.embed.base_url || ''; $('s_emb_model').value = cfg.embed.model || '';
+  $('s_emb_key').value = cfg.embed.api_key || '';
+}
+$('btnSave').addEventListener('click', () => {
+  cfg = { llm: { base_url: $('s_llm_url').value.trim(), model: $('s_llm_model').value.trim(),
+                 api_key: $('s_llm_key').value.trim(), temperature: 0.8 },
+          embed: { base_url: $('s_emb_url').value.trim(), model: $('s_emb_model').value.trim(),
+                   api_key: $('s_emb_key').value.trim(), dims: 1024 } };
+  if (!cfg.llm.api_key || !cfg.embed.api_key) { flash('cfgMsg', '两个 Key 都要填', false); return; }
+  put(LS.cfg, cfg);
+  flash('cfgMsg', '已保存（只存在本浏览器）', true);
+  setTimeout(() => showView('chat'), 600);
+});
+
+// ---------- 首次命名 ----------
+function saveW() {
+  const name = $('wname').value.trim().slice(0, 12);
+  if (!name) { $('wname').placeholder = '先起个名字呀'; $('wname').focus(); return; }
+  localStorage.setItem(LS.uid, name);
+  worlds = worlds.map(w => w.id === cur ? { ...w, name } : w);
+  put(LS.worlds, worlds);
+  setup.close(); renderWorld();
+}
+$('sf').addEventListener('submit', e => { e.preventDefault(); saveW(); });
+$('wgo').addEventListener('click', saveW);
+
+window.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>

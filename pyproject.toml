@@ -1,0 +1,14 @@
+[project]
+name = "shihuang"
+version = "0.2.0"
+description = "拾荒：把聊天记录变成还记得你的角色 —— 导入还原 + 三层记忆 + 聊天长设定"
+requires-python = ">=3.12"
+dependencies = [
+    "openai>=1.40",
+    "qdrant-client>=1.12",
+    "python-dotenv>=1.0",
+    "pydantic>=2.7",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "python-multipart>=0.0.9",
+]
